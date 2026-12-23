@@ -15,6 +15,8 @@
   &nbsp;&middot;&nbsp;
   <a href="#cli-reference"><strong>CLI Reference</strong></a>
   &nbsp;&middot;&nbsp;
+  <a href="docs/daybreak-walkthrough.mp4"><strong>Walkthrough Video</strong></a>
+  &nbsp;&middot;&nbsp;
   <a href="runs/evidence/night-shift.jsonl"><strong>Night Shift Log</strong></a>
 </p>
 
@@ -62,11 +64,11 @@ flowchart LR
 ## Features
 
 ### 1. Daybreak Studio (`npm start`)
-Launch a local zero-framework web workbench on `http://127.0.0.1:4173/` (auto-selecting the next open port if busy) with real-time **Server-Sent Events (`SSE`)** updates across four views:
-- **Runs & Runner:** Launch **Offline Rehearsals** (all 28 rules in ~2s, zero credentials) or **Live AI Shifts**, watch step-by-step live logs, verify SHA-256 hash chains (**Audit**), open interactive reports, or download self-contained `Daybreak.html` bundles.
-- **Billing Lab Playground:** Inspect all **28 SaaS billing rules** (`trial-expiry`, `seat-limit`, `proration`, `tax-rounding`, `compute-block`, `metered-overage`, etc.), compare **Original vs. Simulated Bug**, and test custom inputs safely inside the allow-listed interpreter.
-- **Repository Scanner & Autopilot:** Inspect and scan any clean local **JavaScript/TypeScript (`npm test`)** or **Python (`pytest`)** Git repository, run a 1-click **Sample Repo Scan** in an isolated temporary directory, sync a remote `TARGET_REPO` alongside **SonarCloud** metrics, and generate AI catching unit tests for surviving boundaries.
-- **How It Works & Setup:** Environment readiness indicator and isolated `.env` editor (secrets are never leaked back to the browser).
+Launch a local zero-framework web workbench on `http://127.0.0.1:4173/` (auto-selecting the next open port if busy) with real-time **Server-Sent Events (`SSE`)** updates across four views (see the [narrated walkthrough video](docs/daybreak-walkthrough.mp4)):
+- **Analyze Repository:** Paste any GitHub URL or branch (e.g., `https://github.com/dayitva-codes/sandbox.git`), track the 6-stage plain-English **Working Process Brief** live across JS/TS (`npm test`) and Python (`pytest`) checks, inspect **SonarCloud** metrics, and get deterministic copy-ready catching tests for survivors.
+- **Billing Lab & Runs:** Launch **Offline Rehearsals** (all 28 rules in ~2s, zero credentials) or **Live AI Shifts**, watch step-by-step live logs, verify SHA-256 hash chains (**Audit**), open interactive Morning Reports, or download self-contained `Daybreak.html` bundles.
+- **Rule Sandbox:** Inspect all **28 SaaS billing rules** (`trial-expiry`, `seat-limit`, `proration`, `tax-rounding`, `compute-block`, `metered-overage`, etc.), compare **Original vs. Simulated Bug**, and test custom inputs safely inside the allow-listed interpreter.
+- **How It Works & CI:** Plain-English glossary, environment readiness indicator, and isolated `.env` / GitHub CI setup (secrets are never leaked back to the browser).
 
 ### 2. Two Execution Engines for the Billing Lab
 - **Fast Live Shift Engine (`src/fast-shift.mjs`):** Default for `npm run live`. Evaluates all 28 billing cases in bounded concurrent batches (`DAYBREAK_CONCURRENCY=1..8`), skips LLM calls on baseline catches, calls Gemini or OpenAI-compatible Chat Completions directly over HTTPS, and falls back to deterministic boundary witness search if an API call rate-limits or misses.
@@ -179,7 +181,9 @@ npm run share -- runs/live
 │   ├── pull_request_template.md
 │   └── workflows/              # CI checks (checks.yml) & Pages deploy (deploy.yml)
 ├── demo/                       # Recorded Dec 19 Night Shift snapshot & brief.mp3
-├── docs/images/                # README screenshots and header artwork
+├── docs/
+│   ├── daybreak-walkthrough.mp4 # Narrated Studio walkthrough using dayitva-codes/sandbox
+│   └── images/                 # README screenshots and header artwork
 ├── runs/
 │   └── evidence/               # Archived 958-event hash-chained night-shift.jsonl
 ├── src/
