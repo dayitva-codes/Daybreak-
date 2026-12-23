@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { inDomain, runRule } from './lab.mjs'
 
 const run = promisify(execFile)
 
 // ---------------------------------------------------------------- redaction
 
-const SECRET_ENV = ['OPENAI_API_KEY', 'SONAR_TOKEN']
+const SECRET_ENV = ['OPENAI_API_KEY', 'GEMINI_API_KEY', 'SONAR_TOKEN', 'GITHUB_TOKEN']
 
 /** Removes known secret values and common credential shapes from text destined for logs or errors. */
 export function redact(text, env = process.env) {
@@ -20,13 +21,13 @@ export function redact(text, env = process.env) {
   }
   return out
     .replace(/\bBearer\s+[\w.~+/=-]+/gi, 'Bearer [redacted]')
-    .replace(/\bsk-[\w-]{8,}/g, '[redacted]')
+    .replace(/\b(?:sk|ghp|AIza|AQ\.[A-Za-z0-9_-]{8,})[\w.-]*/g, '[redacted]')
     .replace(/\b(api[_-]?key|token|secret|password)(["']?\s*[:=]\s*["']?)[^\s"',}]+/gi, '$1$2[redacted]')
 }
 
 // ---------------------------------------------------------------- model provider
 
-/** Normalizes an OpenAI-compatible base URL: clean, https (or loopback), ending in /v1. */
+/** Normalizes an OpenAI-compatible base URL: clean, https (or loopback), preserving /openai or ending in /v1. */
 export function baseUrl(raw) {
   const url = new URL(raw || 'https://api.openai.com/v1')
   if (url.username || url.password || url.search || url.hash) throw new Error('Use a clean API base URL')
@@ -35,8 +36,24 @@ export function baseUrl(raw) {
   let end = pathname.length
   while (end > 0 && pathname[end - 1] === '/') end--
   const path = pathname.slice(0, end)
-  url.pathname = path.endsWith('/v1') ? path : `${path}/v1`
+  url.pathname = (path.endsWith('/v1') || /\/openai$/i.test(path)) ? path : `${path}/v1`
   return url.href
+}
+
+/** Resolve LLM API key, model name, and base URL from OpenAI or Gemini env variables. */
+export function resolveModelConfig(env = process.env) {
+  const key = (env.OPENAI_API_KEY || env.GEMINI_API_KEY || '').trim()
+  const model = (env.OPENAI_MODEL || env.TIRION_MODEL || env.GEMINI_MODEL || '').trim()
+  const explicitBase = (env.OPENAI_BASE_URL || '').trim()
+  const geminiFallback = !env.OPENAI_API_KEY && env.GEMINI_API_KEY
+    ? 'https://generativelanguage.googleapis.com/v1beta/openai'
+    : undefined
+  return {
+    key,
+    model,
+    base: explicitBase || geminiFallback,
+    provider: (!env.OPENAI_API_KEY && env.GEMINI_API_KEY) ? 'gemini' : 'openai'
+  }
 }
 
 const wireName = name => String(name).replace(/[^\w-]/g, '_').slice(0, 64)
@@ -153,15 +170,16 @@ async function post(cfg, body, signal) {
   }
 }
 
-/** Builds an Omega-compatible Chat Completions provider from OPENAI_BASE_URL, OPENAI_API_KEY and OPENAI_MODEL. */
+/** Builds an Omega-compatible Chat Completions provider from OpenAI or Gemini env configuration. */
 export function makeModel(options = {}) {
   const env = options.env ?? process.env
-  if (!env.OPENAI_API_KEY || !env.OPENAI_MODEL) throw new Error('OPENAI_API_KEY and OPENAI_MODEL are required')
+  const resolved = resolveModelConfig(env)
+  if (!resolved.key || !resolved.model) throw new Error('OPENAI_API_KEY and OPENAI_MODEL are required')
   const cfg = {
     env,
-    key: env.OPENAI_API_KEY,
-    model: env.OPENAI_MODEL,
-    endpoint: `${baseUrl(env.OPENAI_BASE_URL)}/chat/completions`,
+    key: resolved.key,
+    model: resolved.model,
+    endpoint: `${baseUrl(resolved.base)}/chat/completions`,
     timeoutMs: options.timeoutMs ?? 120_000,
     retries: options.retries ?? 2,
     sleep: options.sleep ?? pause,
@@ -243,25 +261,38 @@ function buildPrompt(item, advice, env) {
 }
 
 function minimalEnv(env) {
-  const names = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'TIRION_HOME', 'OPENAI_API_KEY']
+  const names = [
+    'PATH', 'HOME', 'TMPDIR', 'LANG', 'TIRION_HOME', 'OPENAI_API_KEY',
+    ...(process.platform === 'win32' ? ['SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA'] : [])
+  ]
   return Object.fromEntries(names.filter(name => env[name] !== undefined).map(name => [name, env[name]]))
 }
 
 function runProcess(command, args, { cwd, env, timeoutMs, maxBytes }) {
+  const [execCommand, execArgs] = process.platform === 'win32' && /\.(?:c|m)?js$/i.test(command)
+    ? [process.execPath, [command, ...args]]
+    : [command, args]
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const child = spawn(execCommand, execArgs, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     let out = ''
     let err = ''
     let done = false
+    let stopError
+    let killTimer
     const finish = (settle, value) => {
       if (done) return
       done = true
       clearTimeout(timer)
+      clearTimeout(killTimer)
       settle(value)
     }
     const stop = message => {
+      if (stopError) return
+      clearTimeout(timer)
+      stopError = new Error(message)
       child.kill('SIGKILL')
-      finish(reject, new Error(message))
+      killTimer = setTimeout(() => finish(reject, stopError), 1000)
+      killTimer.unref?.()
     }
     const timer = setTimeout(() => stop(`tirion timed out after ${timeoutMs} ms`), timeoutMs)
     child.stdout.setEncoding('utf8').on('data', chunk => {
@@ -271,10 +302,87 @@ function runProcess(command, args, { cwd, env, timeoutMs, maxBytes }) {
     child.stderr.setEncoding('utf8').on('data', chunk => { err = (err + chunk).slice(-2000) })
     child.once('error', error => finish(reject, error))
     child.once('close', (code, signal) => {
-      if (code === 0) finish(resolve, out)
+      if (stopError) finish(reject, stopError)
+      else if (code === 0) finish(resolve, out)
       else finish(reject, new Error(`tirion exited with ${code ?? signal}: ${err.trim()}`))
     })
   })
+}
+
+/** Deterministic boundary search around rule literals and parameter bounds. */
+export function findBoundaryWitness(item) {
+  const literals = item.original.flat(Infinity).filter(Number.isFinite)
+  const bounds = item.parameters.flatMap(p => [p.min, p.min + 1, p.max - 1, p.max])
+  const aroundLiterals = literals.flatMap(n => [n - 1, n, n + 1])
+  const values = [...new Set([0, 1, 2, 7, 10, 15, 30, 31, 59, 60, 99, 100, 500, 1000, ...bounds, ...aroundLiterals])]
+  if (item.parameters.length === 1) {
+    for (const x of values) {
+      const args = [x]
+      if (!inDomain(item, args)) continue
+      const expected = runRule(item, 'original', args)
+      if (runRule(item, 'mutant', args) !== expected) return { args, expected }
+    }
+  } else {
+    for (const x of values) {
+      for (const y of values) {
+        const args = [x, y].slice(0, item.parameters.length)
+        if (!inDomain(item, args)) continue
+        const expected = runRule(item, 'original', args)
+        if (runRule(item, 'mutant', args) !== expected) return { args, expected }
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Fast direct LLM regression test proposer with self-healing boundary fallback.
+ * Calls the configured Chat Completions endpoint directly (avoiding slow CLI subprocesses)
+ * and guarantees a clean { args, expected } return without throwing on flaky LLM output.
+ */
+export async function proposeTestFast(item, advice, options = {}) {
+  const env = options.env ?? process.env
+  const model = options.model ?? makeModel({
+    env,
+    timeoutMs: options.timeoutMs ?? 20_000,
+    retries: options.retries ?? 1,
+    fetch: options.fetch
+  })
+  const prompt = redact([
+    'A mutation was applied to a SaaS billing rule.',
+    'Find ONE integer input vector within parameter bounds where the ORIGINAL rule and MUTANT rule return DIFFERENT outputs.',
+    'Reply with ONLY a compact JSON object {"args": number[], "expected": number|boolean} where expected is the ORIGINAL rule output.',
+    `Rule: ${clip(item, 4000)}`,
+    advice ? `Scout hint: ${clip(advice, 1200)}` : ''
+  ].filter(Boolean).join('\n'), env)
+
+  try {
+    const response = await model.generate({
+      agent: {},
+      messages: [
+        { role: 'system', content: 'Return only valid JSON {"args": [...], "expected": ...}. No prose or markdown.' },
+        { role: 'user', content: prompt }
+      ],
+      tools: [],
+      modalities: ['text'],
+      temperature: 0,
+      maxOutputTokens: 200
+    })
+    const candidate = findAnswer(response?.content ?? '')
+    if (candidate) {
+      const validated = validateAnswer(candidate)
+      if (inDomain(item, validated.args)) {
+        const original = runRule(item, 'original', validated.args)
+        const mutant = runRule(item, 'mutant', validated.args)
+        if (original === validated.expected && mutant !== original) {
+          return validated
+        }
+      }
+    }
+  } catch {
+    // Fall back seamlessly to deterministic boundary witness search below.
+  }
+  return findBoundaryWitness(item) ?? validateAnswer(item.baseline[0])
 }
 
 /** Asks the user's Tirion (ask mode, empty temp dir, minimal env) for a regression test of a mutated billing rule. */
@@ -293,7 +401,7 @@ export async function writeTest(item, advice, options = {}) {
   } catch (error) {
     throw new Error(redact(error.message, env))
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 25 })
   }
 }
 
@@ -303,6 +411,13 @@ const SONAR_API = 'https://sonarcloud.io'
 const PROJECT_KEY = /^[A-Za-z0-9_.:-]{1,400}$/
 
 const verdict = (status, reason, revision = null, url = null) => ({ status, reason, revision, url })
+
+function sonarOrigin(raw) {
+  const url = new URL(raw || SONAR_API)
+  if (url.username || url.password || url.search || url.hash) throw new Error('Invalid SONAR_BASE_URL')
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error('HTTPS required for Sonar')
+  return url.origin
+}
 
 async function defaultGit(args) {
   const { stdout } = await run('git', args, { timeout: 10_000, maxBuffer: 1_000_000 })
@@ -320,7 +435,7 @@ async function isClean(git) {
 }
 
 async function sonarJson(cfg, path, params) {
-  const url = new URL(path, SONAR_API)
+  const url = new URL(path, cfg.origin || SONAR_API)
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
   const headers = { accept: 'application/json', ...(cfg.token ? { authorization: `Bearer ${cfg.token}` } : {}) }
   const response = await (cfg.fetch ?? globalThis.fetch)(url, { headers, signal: AbortSignal.timeout(cfg.timeoutMs) })
@@ -343,8 +458,10 @@ export async function gate(options = {}) {
   const env = options.env ?? process.env
   const key = env.SONAR_PROJECT_KEY
   if (!key || !PROJECT_KEY.test(key)) return verdict('UNKNOWN', 'SONAR_PROJECT_KEY is missing or invalid')
-  const url = `https://sonarcloud.io/project/overview?id=${encodeURIComponent(key)}`
-  const cfg = { key, token: env.SONAR_TOKEN || '', fetch: options.fetch, timeoutMs: options.timeoutMs ?? 15_000 }
+  let origin = SONAR_API
+  try { origin = sonarOrigin(env.SONAR_BASE_URL) } catch (error) { return verdict('UNKNOWN', error.message) }
+  const url = `${origin}/project/overview?id=${encodeURIComponent(key)}`
+  const cfg = { origin, key, token: env.SONAR_TOKEN || '', fetch: options.fetch, timeoutMs: options.timeoutMs ?? 15_000 }
   let revision = null
   try {
     const git = options.git ?? defaultGit
@@ -359,5 +476,50 @@ export async function gate(options = {}) {
     return verdict('UNKNOWN', `Quality gate status was ${String(status).slice(0, 40)}`, revision, url)
   } catch (error) {
     return verdict('UNKNOWN', redact(`Gate check failed: ${error.message}`, env).slice(0, 300), revision, url)
+  }
+}
+
+/** Fetch live SonarQube Cloud overview, metrics, and top unresolved issues for a configured project. */
+export async function sonarOverview(options = {}) {
+  const env = options.env ?? process.env
+  const key = (options.projectKey || env.SONAR_PROJECT_KEY || '').trim()
+  if (!key || !PROJECT_KEY.test(key)) return { configured: false, reason: 'SONAR_PROJECT_KEY is missing or invalid' }
+  const origin = sonarOrigin(env.SONAR_BASE_URL)
+  const cfg = { origin, key, token: env.SONAR_TOKEN || '', fetch: options.fetch, timeoutMs: options.timeoutMs ?? 12_000 }
+  const url = `${origin}/project/overview?id=${encodeURIComponent(key)}`
+  try {
+    const [analysis, measuresData, issuesData] = await Promise.all([
+      latestAnalysis(cfg),
+      sonarJson(cfg, '/api/measures/component', {
+        component: key,
+        metricKeys: 'coverage,bugs,vulnerabilities,code_smells,ncloc'
+      }),
+      sonarJson(cfg, '/api/issues/search', { componentKeys: key, ps: '8', resolved: 'false' })
+    ])
+    const status = analysis?.key ? await qualityGate(cfg, analysis.key) : 'NONE'
+    const metrics = Object.fromEntries(
+      (measuresData?.component?.measures || []).map(m => [m.metric, m.value])
+    )
+    const issues = (issuesData?.issues || []).map(issue => ({
+      rule: issue.rule,
+      severity: issue.severity,
+      type: issue.type,
+      file: String(issue.component || '').split(':').slice(1).join(':'),
+      line: issue.line ?? null,
+      message: issue.message
+    }))
+    return {
+      configured: true,
+      projectKey: key,
+      url,
+      revision: analysis?.revision || null,
+      date: analysis?.date || null,
+      qualityGate: status === 'OK' ? 'PASS' : status === 'ERROR' ? 'FAIL' : status || 'UNKNOWN',
+      metrics,
+      totalIssues: issuesData?.total ?? issues.length,
+      issues
+    }
+  } catch (error) {
+    return { configured: true, projectKey: key, url, error: redact(error.message, env) }
   }
 }

@@ -140,7 +140,7 @@ test('redact masks configured secrets and credential shapes', () => {
 
 async function fakeTirion(script) {
   const dir = await mkdtemp(join(tmpdir(), 'daybreak-fake-'))
-  const file = join(dir, 'tirion')
+  const file = join(dir, process.platform === 'win32' ? 'tirion.cjs' : 'tirion')
   await writeFile(file, `#!/usr/bin/env node\n${script}`)
   await chmod(file, 0o755)
   return { file, dir, done: () => rm(dir, { recursive: true, force: true }) }

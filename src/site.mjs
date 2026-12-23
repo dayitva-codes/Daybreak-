@@ -1,8 +1,9 @@
-import {cpSync, mkdirSync, readFileSync, writeFileSync, renameSync, mkdtempSync, existsSync} from 'node:fs'
+import {cpSync, mkdirSync, readFileSync, writeFileSync, renameSync, mkdtempSync, existsSync, rmSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
+import {gitEnv, gitExecutable} from './git.mjs'
 import {standalone} from './standalone.mjs'
 
-const revision = execFileSync('/usr/bin/git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
+const revision = execFileSync(gitExecutable(),['rev-parse','HEAD'],{encoding:'utf8',env:gitEnv()}).trim()
 mkdirSync('runs',{recursive:true})
 const out = mkdtempSync('runs/site-')
 const state = JSON.parse(readFileSync('demo/report.json','utf8'))
@@ -20,5 +21,7 @@ for(const file of ['favicon.svg','favicon.ico','apple-touch-icon.png','setup/set
 writeFileSync(out+'/setup/index.html',withIcons(readFileSync('web/setup/index.html','utf8')))
 writeFileSync(out+'/setup/version.mjs','export const revision = '+JSON.stringify(revision)+'\n')
 writeFileSync(out+'/_headers','/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n/setup/*.mjs\n  Content-Type: text/javascript; charset=utf-8\n')
-if (existsSync('runs/pages')) renameSync('runs/pages',out+'-previous')
-renameSync(out,'runs/pages')
+const previous = out + '-previous'
+if (existsSync('runs/pages')) renameSync('runs/pages', previous)
+renameSync(out, 'runs/pages')
+rmSync(previous, { recursive: true, force: true })

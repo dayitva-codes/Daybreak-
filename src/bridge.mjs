@@ -21,7 +21,7 @@ export function rehearsal(item) {
   }
 }
 
-function formula(expr,params) {
+export function formula(expr,params) {
   if (!Array.isArray(expr)) return String(expr)
   const [op,...rest] = expr
   if (op==='arg') return params[rest[0]].name

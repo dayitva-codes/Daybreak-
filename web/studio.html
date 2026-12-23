@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Daybreak Studio — Mutation Testing Workbench</title>
+<link rel="icon" href="/favicon.ico" sizes="64x64">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<header class="topbar">
+  <div class="topbar__inner">
+    <a class="brand" href="#repo" data-nav="repo">
+      <svg class="brand__logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M7 24a9 9 0 0 1 18 0z" fill="#e8591a"/>
+        <g stroke="#e8591a" stroke-width="1.6" stroke-linecap="round" fill="none">
+          <path d="M16 11.5V7.5"/><path d="M8.6 14.6 5.8 11.8"/><path d="M23.4 14.6l2.8-2.8"/>
+          <path d="M5.4 19.4 2.6 18.2"/><path d="M26.6 19.4l2.8-1.2"/>
+        </g>
+        <g stroke="#18130f" stroke-width="1.6" stroke-linecap="round" fill="none">
+          <path d="M2 24h28"/><path d="M7 27.3h18"/><path d="M12 30.4h8"/>
+        </g>
+      </svg>
+      <span class="brand__title">Daybreak Studio</span>
+    </a>
+
+    <nav class="nav" aria-label="Workspace views">
+      <button type="button" class="nav__tab" data-tab="repo" aria-selected="true">Analyze Repository</button>
+      <button type="button" class="nav__tab" data-tab="runs" aria-selected="false">Billing Lab &amp; Runs</button>
+      <button type="button" class="nav__tab" data-tab="lab" aria-selected="false">Rule Sandbox</button>
+      <button type="button" class="nav__tab" data-tab="guide" aria-selected="false">How It Works &amp; CI</button>
+    </nav>
+
+    <div class="topbar__actions">
+      <span id="env-pill" class="pill pill--neutral" title="Local workspace status">Checking workspace…</span>
+      <a class="btn btn--ghost" href="/demo-report/" target="_blank" rel="noopener">Night Shift Demo</a>
+      <a class="btn btn--primary" href="/setup/">GitHub CI Setup</a>
+    </div>
+  </div>
+</header>
+
+<main id="main-content" class="shell">
+  <!-- Plain-English Intro Banner -->
+  <section class="intro-banner" aria-label="What Daybreak does">
+    <div class="intro-banner__copy">
+      <p class="eyebrow">Mutation Testing Made Clear</p>
+      <h1>Paste your GitHub repository link. Watch Daybreak test it step-by-step.</h1>
+      <p class="intro-banner__lead">
+        Daybreak injects one tiny bug at a time (like flipping <code>&lt;</code> to <code>&lt;=</code>), runs your real test suite, restores every file cleanly, and writes ready-to-paste AI unit tests for any bug your tests missed.
+      </p>
+    </div>
+    <ol class="mini-steps" aria-label="3-step overview">
+      <li>
+        <span class="mini-steps__num">1</span>
+        <div>
+          <strong>Flip one comparison</strong>
+          <span>e.g. <code>n &gt; 0</code> → <code>n &gt;= 0</code></span>
+        </div>
+      </li>
+      <li>
+        <span class="mini-steps__num">2</span>
+        <div>
+          <strong>Check if tests catch it</strong>
+          <span>Tests should fail when a bug is injected</span>
+        </div>
+      </li>
+      <li>
+        <span class="mini-steps__num">3</span>
+        <div>
+          <strong>Get AI catching tests</strong>
+          <span>If tests stayed green, AI writes the missing test</span>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- TAB 1 (DEFAULT): ANALYZE REPOSITORY -->
+  <section id="tab-repo" class="panel" data-panel="repo">
+    <div class="panel-grid panel-grid--repo">
+      <!-- Left: Paste Repo Link & Options -->
+      <article id="target-repo-card" class="card target-card">
+        <div class="card__head">
+          <div>
+            <p class="eyebrow">1-Click Repository Autopilot</p>
+            <h2 id="target-repo-title">Paste Your GitHub Repository Link</h2>
+          </div>
+          <span class="badge badge--teal">JS/TS + Python</span>
+        </div>
+
+        <form id="autopilot-form" class="repo-form">
+          <div class="field">
+            <label for="auto-repo">GitHub repository URL or <code>owner/repo</code></label>
+            <input id="auto-repo" type="text" placeholder="https://github.com/owner/repository" autocomplete="off" spellcheck="false" required>
+          </div>
+
+          <div class="form-row form-row--3">
+            <div class="field">
+              <label for="auto-branch">Branch</label>
+              <input id="auto-branch" type="text" value="main" spellcheck="false" required>
+            </div>
+            <div class="field">
+              <label for="auto-source">Subfolder <small>(optional)</small></label>
+              <input id="auto-source" type="text" placeholder="Auto (e.g. app or src)" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="auto-limit">Checks <small>(1–20)</small></label>
+              <input id="auto-limit" type="number" value="10" min="1" max="20" required>
+            </div>
+          </div>
+
+          <div class="check-stack">
+            <label class="checkbox-field"><input id="auto-deps" type="checkbox" checked><span>Auto-prepare isolated test dependencies (<code>.venv</code> / <code>npm ci</code>)</span></label>
+            <label class="checkbox-field"><input id="auto-ai" type="checkbox" checked><span>Auto-generate AI catching tests for missed bugs</span></label>
+          </div>
+
+          <details class="creds-drawer">
+            <summary>Credentials &amp; SonarCloud settings (<span id="creds-summary">Checking .env…</span>)</summary>
+            <div class="creds-grid">
+              <div class="field">
+                <label for="cfg-github-token">GitHub Token <small>(private repos; blank = keep saved)</small></label>
+                <input id="cfg-github-token" type="password" placeholder="Leave blank to keep saved" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="cfg-gemini-key">Gemini API Key <small>(blank = keep saved)</small></label>
+                <input id="cfg-gemini-key" type="password" placeholder="Leave blank to keep saved" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="cfg-model">AI Model</label>
+                <input id="cfg-model" type="text" placeholder="gemini-3.1-flash-lite" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="cfg-sonar-key">SonarCloud Project Key or Link <small>(optional)</small></label>
+                <input id="cfg-sonar-key" type="text" placeholder="org_project or sonarcloud.io URL" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="cfg-sonar-token">SonarCloud Token <small>(optional)</small></label>
+                <input id="cfg-sonar-token" type="password" placeholder="Leave blank to keep saved" autocomplete="off">
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top:.65rem">
+              <button id="save-creds-btn" type="button" class="btn btn--ghost">Save Credentials to .env</button>
+              <span id="creds-saved-msg" class="muted" role="status"></span>
+            </div>
+          </details>
+
+          <p id="target-error" class="alert alert--error" role="alert" hidden></p>
+
+          <div class="btn-row">
+            <button id="autopilot-run-btn" type="submit" class="btn btn--primary btn--lg">Analyze Repository Now</button>
+            <button id="target-sync-btn" type="button" class="btn btn--ghost">Preview Lines First</button>
+            <button id="repo-sandbox-btn" type="button" class="btn btn--ghost">Try Sample Repo (~3s)</button>
+          </div>
+        </form>
+
+        <details class="creds-drawer">
+          <summary>Advanced: scan an existing local folder path instead</summary>
+          <form id="repo-form" class="repo-form" style="margin-top:.7rem">
+            <div class="field">
+              <label for="repo-path">Local Git repository root path</label>
+              <input id="repo-path" type="text" placeholder="e.g. C:\path\to\your-clean-project" autocomplete="off" spellcheck="false" required>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="repo-source">Subfolder <small>(optional)</small></label>
+                <input id="repo-source" type="text" placeholder="e.g. src or app" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="repo-limit">Max checks</label>
+                <input id="repo-limit" type="number" value="5" min="1" max="20" required>
+              </div>
+            </div>
+            <p id="repo-error" class="alert alert--error" role="alert" hidden></p>
+            <div class="btn-row">
+              <button id="repo-discover-btn" type="submit" class="btn btn--ghost">1. Preview Comparisons</button>
+              <button id="repo-scan-btn" type="button" class="btn btn--primary" disabled>2. Run Mutation Scan</button>
+            </div>
+          </form>
+        </details>
+      </article>
+
+      <!-- Right: Live Working Process Brief -->
+      <article class="card" id="autopilot-process-card">
+        <div class="card__head">
+          <div>
+            <p class="eyebrow">Working Process Brief (Live)</p>
+            <h2 id="autopilot-headline">Ready to inspect your repository</h2>
+          </div>
+          <span id="autopilot-badge" class="badge badge--neutral">Waiting</span>
+        </div>
+
+        <div class="progress-wrap" aria-label="Analysis progress">
+          <div class="progress-bar"><div id="auto-progress-fill" class="progress-bar__fill" style="width:0%"></div></div>
+          <div class="progress-meta">
+            <span id="auto-progress-text">0 / 0 boundary checks</span>
+            <span id="auto-current-loc">—</span>
+          </div>
+        </div>
+
+        <div class="pipeline" id="auto-pipeline" aria-label="Repository analysis stages">
+          <div class="pipe-step" data-auto-step="sync"><span>1</span> Sync Repo</div>
+          <div class="pipe-step" data-auto-step="deps"><span>2</span> Test Env</div>
+          <div class="pipe-step" data-auto-step="sonar"><span>3</span> Sonar</div>
+          <div class="pipe-step" data-auto-step="scan"><span>4</span> Mutate</div>
+          <div class="pipe-step" data-auto-step="ai-tests"><span>5</span> AI Tests</div>
+          <div class="pipe-step" data-auto-step="save"><span>6</span> Report</div>
+        </div>
+
+        <div id="target-sonar-strip" class="target-strip"></div>
+
+        <div class="narrative-box" aria-label="Plain-English process feed">
+          <div class="narrative-box__head">
+            <span>What is happening step-by-step</span>
+            <span id="sse-indicator-repo" class="sse-dot">Live updates active</span>
+          </div>
+          <ol id="autopilot-narrative" class="narrative-list">
+            <li class="narrative-item">
+              <strong>How this works</strong>
+              <span>Paste any public or private GitHub repository link on the left and click <strong>Analyze Repository Now</strong>. Every stage will explain itself here in plain English while running.</span>
+            </li>
+          </ol>
+        </div>
+      </article>
+    </div>
+
+    <!-- Full-Width Results Card -->
+    <article class="card" id="repo-results-card">
+      <div class="card__head">
+        <div>
+          <p class="eyebrow">Analysis Results &amp; Suggested Tests</p>
+          <h2 id="repo-result-title">No repository analyzed yet</h2>
+        </div>
+        <span id="repo-result-badge" class="badge badge--neutral">Waiting</span>
+      </div>
+      <div id="repo-result-body">
+        <p class="muted">
+          When an analysis starts or finishes, every tested file, mutation (<code>&lt;</code> → <code>&lt;=</code>), plain-English verdict, and copyable AI catching test appears here.
+        </p>
+      </div>
+    </article>
+  </section>
+
+  <!-- TAB 2: BILLING LAB & SAVED RUNS -->
+  <section id="tab-runs" class="panel" data-panel="runs" hidden>
+    <div class="panel-grid panel-grid--runner">
+      <!-- Launch Controls -->
+      <article class="card card--accent">
+        <div class="card__head">
+          <div>
+            <p class="eyebrow">Built-In Billing Lab Benchmark</p>
+            <h2>Run 28 SaaS Billing Rules</h2>
+          </div>
+          <span class="badge badge--teal">28 SaaS Billing Rules</span>
+        </div>
+        <p class="muted">
+          Test Daybreak's built-in 28 billing rules. <strong>Offline Rehearsal</strong> finishes in ~2s offline. <strong>Live AI Shift</strong> uses your configured Gemini / OpenAI key across all 28 rules with 3× verification.
+        </p>
+
+        <div class="mode-cards" role="radiogroup" aria-label="Shift mode">
+          <label class="mode-card">
+            <input type="radio" name="shift-mode" value="rehearsal">
+            <span class="mode-card__body">
+              <strong>Offline Rehearsal</strong>
+              <span>All 28 rules · ~2 seconds · Free &amp; offline</span>
+            </span>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="shift-mode" value="live" checked>
+            <span class="mode-card__body">
+              <strong>Live AI Shift (Fast Seamless Engine)</strong>
+              <span>All 28 rules · ~15–25s · Direct API + boundary fallback + Sonar gate</span>
+            </span>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="shift-mode" value="night">
+            <span class="mode-card__body">
+              <strong>Overnight Shift</strong>
+              <span>28 rules spaced over 6h 10m · Scheduled soak run</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="shift-id">Run folder name <small>(optional)</small></label>
+            <input id="shift-id" type="text" placeholder="Auto (e.g. live or rehearsal)" maxlength="64" pattern="[A-Za-z0-9_-]*">
+          </div>
+          <label class="checkbox-field" id="reset-wrap">
+            <input id="shift-reset" type="checkbox" checked>
+            <span>Replace previous run if finished</span>
+          </label>
+        </div>
+
+        <p id="shift-warning" class="alert alert--warn" hidden></p>
+        <p id="shift-error" class="alert alert--error" role="alert" hidden></p>
+
+        <div class="btn-row">
+          <button id="start-shift-btn" type="button" class="btn btn--primary btn--lg">Run Live AI Shift (All 28 rules)</button>
+          <button id="stop-shift-btn" type="button" class="btn btn--danger" hidden>Stop Running Shift</button>
+        </div>
+      </article>
+
+      <!-- Live Progress Monitor -->
+      <article class="card" id="live-monitor-card">
+        <div class="card__head">
+          <div>
+            <p class="eyebrow">Live Execution Monitor</p>
+            <h2 id="live-status-title">Ready to run</h2>
+          </div>
+          <span id="live-status-badge" class="badge badge--neutral">Idle</span>
+        </div>
+
+        <div class="progress-wrap" aria-label="Shift progress">
+          <div class="progress-bar"><div id="live-progress-fill" class="progress-bar__fill" style="width:0%"></div></div>
+          <div class="progress-meta">
+            <span id="live-progress-text">0 / 0 rules</span>
+            <span id="live-current-rule">—</span>
+          </div>
+        </div>
+
+        <div class="pipeline" aria-label="Omega workflow steps">
+          <div class="pipe-step" data-step="probe"><span>1</span> Probe</div>
+          <div class="pipe-step" data-step="scout"><span>2</span> Scout</div>
+          <div class="pipe-step" data-step="propose"><span>3</span> Propose</div>
+          <div class="pipe-step" data-step="verify"><span>4</span> Verify 3×</div>
+          <div class="pipe-step" data-step="editor"><span>5</span> Editor</div>
+          <div class="pipe-step" data-step="gate"><span>6</span> Gate</div>
+        </div>
+
+        <div class="log-box" aria-label="Live activity stream">
+          <div class="log-box__head">
+            <span>Plain-English activity stream</span>
+            <span id="sse-indicator" class="sse-dot">Connected</span>
+          </div>
+          <ol id="live-log-list" class="log-box__list">
+            <li class="log-box__empty">Start a billing-lab shift on the left to watch every rule move through verification in real time.</li>
+          </ol>
+        </div>
+      </article>
+    </div>
+
+    <!-- Saved Runs Explorer -->
+    <section class="explorer card" aria-labelledby="explorer-heading">
+      <div class="explorer__head">
+        <div>
+          <p class="eyebrow">Saved Runs &amp; Reports (Repo Scans + Billing Lab)</p>
+          <h2 id="explorer-heading">Inspect Any Completed Run</h2>
+        </div>
+        <div class="btn-row">
+          <button id="refresh-runs-btn" type="button" class="btn btn--ghost">Refresh list</button>
+        </div>
+      </div>
+
+      <div class="explorer__layout">
+        <aside class="run-list-wrap">
+          <p class="field-label">Select a run</p>
+          <ul id="run-list" class="run-list" aria-label="Available Daybreak runs"></ul>
+        </aside>
+
+        <div id="run-detail" class="run-detail">
+          <p class="muted">Select a run on the left to inspect its results, verify cryptographic integrity, or open its handover report.</p>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- TAB 3: BILLING LAB PLAYGROUND -->
+  <section id="tab-lab" class="panel" data-panel="lab" hidden>
+    <div class="card card--header-only">
+      <div class="card__head">
+        <div>
+          <p class="eyebrow">Interactive Sandbox · 28 SaaS Billing Rules</p>
+          <h2>Test Original vs. Mutated Rules Yourself</h2>
+        </div>
+        <span class="badge badge--teal">Runs in real allow-listed interpreter</span>
+      </div>
+      <p class="muted">
+        Pick any billing rule on the left, see why existing baseline tests caught or missed the bug, and enter your own numbers to see exactly how to catch the mutant.
+      </p>
+    </div>
+
+    <div class="lab-layout">
+      <aside class="card lab-sidebar">
+        <label class="field-label" for="lab-search">Search rules</label>
+        <input id="lab-search" type="search" placeholder="e.g. trial, seat, rounding, 14…">
+
+        <div class="chip-row" id="lab-filters" role="group" aria-label="Filter billing rules">
+          <button type="button" class="chip" data-lab-filter="all" aria-pressed="true">All (28)</button>
+          <button type="button" class="chip" data-lab-filter="survivor" aria-pressed="false">Missed by Baseline</button>
+          <button type="button" class="chip" data-lab-filter="caught" aria-pressed="false">Already Caught</button>
+        </div>
+
+        <ul id="lab-rule-list" class="rule-list" aria-label="Billing lab rules"></ul>
+      </aside>
+
+      <article id="lab-workbench" class="card lab-workbench">
+        <p class="muted">Loading billing rules…</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- TAB 4: HOW IT WORKS & SETUP -->
+  <section id="tab-guide" class="panel" data-panel="guide" hidden>
+    <div class="panel-grid">
+      <article class="card">
+        <p class="eyebrow">Plain-English Glossary</p>
+        <h2>Understanding Every Daybreak Term</h2>
+        <dl class="glossary">
+          <div class="glossary__item">
+            <dt><span class="status-pill tone-protected">Protected · New Test Proposed</span></dt>
+            <dd>Your existing tests missed the simulated bug, so Daybreak proposed a new input vector and verified 3 times in a row that the original rule passes and the mutated rule fails. Pending human review—nothing is merged automatically.</dd>
+          </div>
+          <div class="glossary__item">
+            <dt><span class="status-pill tone-caught">Caught · Already Covered</span></dt>
+            <dd>Your existing baseline tests already failed when the bug was injected. No extra test is needed.</dd>
+          </div>
+          <div class="glossary__item">
+            <dt><span class="status-pill tone-review">Review · Gap Found (Survivor)</span></dt>
+            <dd>The simulated bug survived—your existing tests still passed! Use the AI catching test suggestion or inspect the boundary condition.</dd>
+          </div>
+          <div class="glossary__item">
+            <dt><span class="status-pill tone-error">Error · Timed Out / Failed</span></dt>
+            <dd>The mutated test run timed out or did not finish cleanly. Daybreak always restores the original file immediately.</dd>
+          </div>
+          <div class="glossary__item">
+            <dt><strong>Sonar Quality Gate</strong></dt>
+            <dd>An independent check against SonarQube Cloud on the clean Git HEAD revision.</dd>
+          </div>
+          <div class="glossary__item">
+            <dt><strong>SHA-256 Event Chain</strong></dt>
+            <dd>Every checkpoint and result row writes an event linked to the previous event's SHA-256 hash so tampering or missing steps are detected by <strong>Verify Integrity (Audit)</strong>.</dd>
+          </div>
+        </dl>
+      </article>
+
+      <article class="card">
+        <div class="card__head">
+          <div>
+            <p class="eyebrow">Local Environment Readiness</p>
+            <h2>What Works Right Now</h2>
+          </div>
+          <button id="refresh-status-btn" type="button" class="btn btn--ghost">Re-check</button>
+        </div>
+        <div id="readiness-body">
+          <p class="muted">Checking local tools and configuration…</p>
+        </div>
+
+        <hr class="divider">
+
+        <div class="ci-callout">
+          <strong>Want a GitHub Actions workflow?</strong>
+          <span>Generate a self-contained <code>.github/workflows/daybreak.yml</code> (no cross-repo checkout or secret needed).</span>
+          <a href="/setup/" class="btn btn--ghost">Open GitHub CI Workflow Setup →</a>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>Daybreak Studio · Local workspace UI · Every mutation is restored immediately and proposed tests require human review.</p>
+</footer>
+
+<script src="/studio.js"></script>
+</body>
+</html>

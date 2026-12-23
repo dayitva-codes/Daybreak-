@@ -10,14 +10,32 @@
 <h1>What slips past<br>your tests<span>?</span></h1>
 <p class="lead">Run Daybreak in your own GitHub repository. Each run changes one comparison at a time and checks whether your tests notice.</p>
 <form id="form">
-<label for="repo">GitHub repository</label>
+<label for="repo">Target GitHub repository</label>
 <input id="repo" placeholder="https://github.com/owner/repository" required autocomplete="off" spellcheck="false">
 <label for="sonar">SonarQube Cloud link <small>Optional</small></label>
 <input id="sonar" placeholder="https://sonarcloud.io/project/overview?id=…" autocomplete="off" spellcheck="false">
 <div class="pair">
-<div><label for="source">Source folder</label><input id="source" placeholder="Entire repository" spellcheck="false"></div>
+<div><label for="source">Subfolder inside repo <small>Optional</small></label><input id="source" placeholder="Leave blank for entire repo (e.g. src or app)" spellcheck="false"></div>
 <div><label for="limit">Cases per run</label><input type="number" id="limit" value="5" min="1" max="20" required></div>
 </div>
+<label for="stack">Project test stack</label>
+<select id="stack">
+<option value="node">JavaScript / TypeScript (npm test)</option>
+<option value="python">Python (pytest)</option>
+<option value="hybrid">Both Node.js + Python (e.g. FastAPI + frontend)</option>
+</select>
+<details class="advanced">
+<summary>Daybreak runner mode &amp; private-repo access</summary>
+<label class="toggle"><input type="checkbox" id="standalone-workflow" checked> Self-contained workflow (recommended — zero cross-repo checkout or secret needed)</label>
+<p class="hint">Uncheck only if you want to check out the full Daybreak repo during CI (requires Daybreak to be public or <code>DAYBREAK_TOKEN</code>).</p>
+<div id="external-daybreak-fields" hidden>
+<label for="daybreak-repo">Daybreak GitHub repository</label>
+<input id="daybreak-repo" value="Prince2347X/daybreak" spellcheck="false">
+<label for="daybreak-ref">Daybreak branch or commit <small>Optional (blank = pinned commit)</small></label>
+<input id="daybreak-ref" placeholder="main" spellcheck="false">
+<label class="toggle"><input type="checkbox" id="private-daybreak"> Use <code>secrets.DAYBREAK_TOKEN</code> when checking out Daybreak</label>
+</div>
+</details>
 <label class="toggle"><input type="checkbox" id="daily"> Also run daily at 01:17 UTC</label>
 <p id="error" role="alert"></p>
 <button type="submit" disabled>Prepare workflow</button>
@@ -28,15 +46,16 @@
 <div id="info">
 <div class="sunrise" role="img" aria-label="Sun rising over pine-covered hills"></div>
 <h2>Before you start</h2>
-<p>Choose a trusted JavaScript or TypeScript project with a root <code>package-lock.json</code> and a working <code>npm test</code> command on Node 24. Install scripts are disabled.</p>
-<p>The workflow runs on GitHub Actions using your runner minutes. It needs no AI key. It tests comparison operators and reports gaps. The example’s AI-generated test proposals belong to the separate billing lab.</p>
-<p>Private repos work if you can add workflows. Sonar checks require a publicly readable project on sonarcloud.io.</p>
+<p>Choose a trusted JavaScript, TypeScript (<code>npm test</code>), or Python (<code>pytest</code>) repository. Workflows use Node 24-native <code>@v7</code> GitHub Actions with install scripts disabled.</p>
+<p>The workflow runs on GitHub Actions using your runner minutes. It needs no AI key. It tests comparison operators and reports gaps. For private Daybreak checkouts, enable <code>DAYBREAK_TOKEN</code> above or make your Daybreak repository public.</p>
+<p>Private target repos work if you can add workflows. Sonar checks require a publicly readable project on sonarcloud.io.</p>
 </div>
 <section id="ready" hidden tabindex="-1">
 <h2 id="name">Your workflow</h2>
 <p id="plan"></p>
 <ol>
 <li><strong>Review the file.</strong> Open it on GitHub and commit it to your default branch. Use a unique filename if you already have a Daybreak workflow.</li>
+<li id="token-note" hidden><strong>Add <code>DAYBREAK_TOKEN</code> secret.</strong> In your target repository Settings → Secrets and variables → Actions, add a read-only GitHub token named <code>DAYBREAK_TOKEN</code> with access to <code id="token-repo"></code>.</li>
 <li><strong>Start the first run.</strong> Under Actions, select Daybreak and choose Run workflow on a trusted branch.</li>
 <li><strong>Read the results.</strong> Download the Daybreak artifact from the completed run. Unzip it and open <code>Daybreak.html</code>.</li>
 </ol>

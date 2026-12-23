@@ -3,7 +3,9 @@
 a{color:#1f5145;text-underline-offset:4px;font-weight:600}.brand{font:600 2rem Georgia,serif;text-decoration:none;letter-spacing:-.075em}span,#error{color:#ae370f}
 main{display:grid;grid-template-columns:1fr 1fr;gap:8%;margin:4vw auto 5vw}
 section,aside{min-width:0}h1,h2{font:400 clamp(3rem,5.8vw,5.4rem)/.99 Georgia,serif;letter-spacing:-.067em;margin:0 0 1rem}h2{font-size:2.4rem;overflow-wrap:anywhere}
-.lead{font:1.3rem/1.43 Georgia,serif;max-width:42ch}label{display:block;margin:1.15rem 0 .4rem;font-weight:600}small{font-weight:400;color:#565043;margin-left:.3rem}input{display:block;font:inherit;width:100%;padding:.69rem;border:1px solid #a79e8a;background:#fffcf3;color:inherit;min-width:0;border-radius:2px}
+.lead{font:1.3rem/1.43 Georgia,serif;max-width:42ch}label{display:block;margin:1.15rem 0 .4rem;font-weight:600}small{font-weight:400;color:#565043;margin-left:.3rem}input,select{display:block;font:inherit;width:100%;padding:.69rem;border:1px solid #a79e8a;background:#fffcf3;color:inherit;min-width:0;border-radius:2px}
+.advanced{border:1px solid #d7cebc;padding:.65rem .85rem;background:#fffcf3;margin:1rem 0}
+.advanced summary{font-weight:600}
 .pair{display:grid;grid-template-columns:1.55fr 1fr;gap:1rem}.pair div{min-width:0}.toggle{display:flex;gap:.6rem;align-items:center;font-weight:400}input[type=checkbox]{width:1.1rem;height:1.1rem;accent-color:#18483c}
 button,.button{display:inline-block;background:#1d483e;color:white;text-decoration:none;padding:.75rem 1.15rem;border:0;font:600 1rem/1.5 'Helvetica Neue',sans-serif;cursor:pointer;margin:0 1rem .5rem 0}button:hover,.button:hover{background:#90320e}#form button{width:100%;margin:0}
 .hint{font-size:.9rem;color:#585144}.sunrise{aspect-ratio:1.64;background:url('/setup/hills.jpg') center/cover;margin-bottom:2rem}

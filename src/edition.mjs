@@ -2,9 +2,26 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, renameSync, writeFileSync, readFileSync, existsSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+const pause = new Int32Array(new SharedArrayBuffer(4))
+
+/** Atomically move a temp file into place, retrying brief Windows file locks (e.g. AV/OneDrive). */
+export function replaceFile(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (error) {
+      if (process.platform !== 'win32' || attempt >= 8 || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) {
+        throw error
+      }
+      Atomics.wait(pause, 0, 0, 10 * (attempt + 1))
+    }
+  }
+}
+
 export function save(path, value) {
   writeFileSync(path + '.tmp', value)
-  renameSync(path + '.tmp', path)
+  replaceFile(path + '.tmp', path)
 }
 
 export const digest = data => createHash('sha256').update(JSON.stringify(data)).digest('hex')

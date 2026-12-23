@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   AgentWorkflowRunner, OmegaRuntime, ProviderRegistry, ToolRegistry,
   agentStep, defineWorkflow, inputStep, outputStep, tool, toolStep
 } from '@future-agi/omega-core'
+import { replaceFile } from './edition.mjs'
 import { inDomain, runRule } from './lab.mjs'
 
 const format = 1
@@ -18,7 +19,7 @@ function store(path, key, data) {
   const temp = `${path}.${randomUUID()}.tmp`
   try {
     writeFileSync(temp, JSON.stringify({ key, data, checksum: hash(data) }), { flag: 'wx', mode: 0o600 })
-    renameSync(temp, path)
+    replaceFile(temp, path)
   } finally {
     rmSync(temp, { force: true })
   }

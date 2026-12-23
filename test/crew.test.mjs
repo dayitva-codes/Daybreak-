@@ -125,9 +125,15 @@ test('verification rejects false claims and never runs proposal code', async t =
 test('resume a process interruption between proposal cache and Omega checkpoint', async t => {
   const dir = directory(t)
   const fixture = fileURLToPath(new URL('crew-crash.mjs', import.meta.url))
-  const child = spawnSync(process.execPath, [fixture], { cwd: dir, encoding: 'utf8', timeout: 10_000 })
+  const child = spawnSync(process.execPath, [fixture], { cwd: dir, encoding: 'utf8', timeout: 30_000 })
   assert.ifError(child.error)
-  assert.equal(child.signal, 'SIGKILL', child.stderr)
+  if (process.platform === 'win32') {
+    assert.equal(child.status, 1, child.stderr)
+    assert.equal(child.signal, null)
+    assert.equal(child.stderr, '')
+  } else {
+    assert.equal(child.signal, 'SIGKILL', child.stderr)
+  }
   assert.deepEqual(checkpoint(dir).nextNodeIds, ['propose'])
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'candidate.json'), 'utf8')).data, vector)
   const events = []

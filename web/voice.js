@@ -47,7 +47,7 @@
       try { engine.speak(utterance); } catch { stop(); }
     }
 
-    button.addEventListener('click', () => {
+    button.onclick = () => {
       if (active) return stop();
       const recorded = update();
       button.setAttribute('aria-pressed', 'true');
@@ -58,9 +58,9 @@
       active = current;
       player.onended = () => { if (active === current) stop(); };
       player.play().catch(() => { if (active === current) speak(); });
-    });
-    reader.addEventListener('input', update);
-    window.addEventListener('pagehide', stop);
+    };
+    reader.oninput = update;
+    window.onpagehide = stop;
     update();
   };
 })();

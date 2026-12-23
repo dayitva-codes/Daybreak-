@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gitEnv, gitExecutable } from '../src/git.mjs'
 import { discover, runRepository, runTests } from '../src/repository.mjs'
 
 const original = 'export const eligible = age => age >= 18 && age < 60\n'
@@ -21,7 +22,7 @@ function fixture(t) {
   write('vendor/vendor.ts', 'const changed = 1 < 2')
   write('src/age.mjs', original)
   write('src/other.ts', 'const op = "<"; /* x < 4 */ const active = (n: number) => n <= 2 || n > 200')
-  const git = (...args) => execFileSync('/usr/bin/git', args, {cwd, stdio: 'ignore'})
+  const git = (...args) => execFileSync(gitExecutable(), args, {cwd, env: gitEnv(), stdio: 'ignore'})
   git('init', '-q')
   git('add', '.')
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '--no-gpg-sign', '-qm', 'fixture')
@@ -77,4 +78,52 @@ test('source is restored even when a mutation run throws or times out', async t 
   const report = await runRepository({cwd, env, run: () => baseline() ? 'pass' : runTests(cwd, 1)})
   assert.equal(report.rows[0].status, 'error')
   assert.ok(baseline())
+})
+
+test('python discovery skips comments/strings and mutates comparisons cleanly', async t => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'daybreak-py-fixture-')))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'app'), { recursive: true })
+  mkdirSync(join(dir, 'tests'), { recursive: true })
+  const origPy = '# x < 1\ndesc = "y <= 2"\ndef positive_even(n: int) -> bool:\n    return n > 0 and n % 2 == 0\n'
+  writeFileSync(join(dir, 'pyproject.toml'), '[tool.pytest.ini_options]\npythonpath = ["."]\n')
+  writeFileSync(join(dir, 'app', '__init__.py'), '')
+  writeFileSync(join(dir, 'app', 'rules.py'), origPy)
+  writeFileSync(join(dir, 'tests', 'test_rules.py'), 'from app.rules import positive_even\nassert positive_even(4)\n')
+  const git = (...args) => execFileSync(gitExecutable(), args, { cwd: dir, env: gitEnv(), stdio: 'ignore' })
+  git('init', '-q')
+  git('add', '.')
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '--no-gpg-sign', '-qm', 'py fixture')
+
+  const found = discover(dir, 10)
+  assert.deepEqual(found.map(c => c.op), ['>'])
+  assert.equal(found[0].file, 'app/rules.py')
+
+  const phases = []
+  const report = await runRepository({
+    cwd: dir,
+    env: { DAYBREAK_LIMIT: '5' },
+    run: async () => (readFileSync(join(dir, 'app', 'rules.py'), 'utf8') === origPy ? 'pass' : 'pass'),
+    onProgress: ev => phases.push(ev.phase)
+  })
+  assert.deepEqual(report.rows.map(r => r.status), ['review'])
+  assert.ok(phases.includes('baseline') && phases.includes('checking') && phases.includes('checked'))
+  assert.equal(readFileSync(join(dir, 'app', 'rules.py'), 'utf8'), origPy)
+})
+
+test('hybrid repo running pytest prioritizes python files over js helper scripts when source is blank', t => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'daybreak-hybrid-')))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'app'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'python -m pytest tests/' } }))
+  writeFileSync(join(dir, 'dev.js'), 'const x = 1 < 2\n')
+  writeFileSync(join(dir, 'app', 'logic.py'), 'def check(v):\n    return v >= 10\n')
+  const git = (...args) => execFileSync(gitExecutable(), args, { cwd: dir, env: gitEnv(), stdio: 'ignore' })
+  git('init', '-q')
+  git('add', '.')
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '--no-gpg-sign', '-qm', 'hybrid')
+
+  const found = discover(dir, 1)
+  assert.equal(found.length, 1)
+  assert.equal(found[0].file, 'app/logic.py')
 })

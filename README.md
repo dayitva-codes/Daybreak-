@@ -1,121 +1,221 @@
-[![Daybreak. Overnight mutation testing with Tirion and Omega. A sunrise over forested hills.](docs/images/daybreak.png)](https://daybreak-nightshift.pages.dev/)
+[![Daybreak. Overnight mutation testing with Tirion and Omega. A sunrise over forested hills.](docs/images/daybreak.png)](https://github.com/dayitva-codes/Daybreak-)
 
 <p align="center">
-  <a href="https://daybreak-nightshift.pages.dev/"><strong>Explore the morning report</strong></a>
-  &nbsp; &middot; &nbsp;
-  <a href="https://daybreak-nightshift.pages.dev/setup/"><strong>Set up your repository</strong></a>
-  &nbsp; &middot; &nbsp;
-  <a href="runs/evidence/night-shift.jsonl">Inspect the run log</a>
+  <a href="https://github.com/dayitva-codes/Daybreak-/actions/workflows/checks.yml"><img alt="Daybreak checks" src="https://github.com/dayitva-codes/Daybreak-/actions/workflows/checks.yml/badge.svg?branch=main"></a>
+  <img alt="Node.js >= 24" src="https://img.shields.io/badge/node-%3E%3D24-234b41">
+  <img alt="License: ISC" src="https://img.shields.io/badge/license-ISC-b83b11">
 </p>
+
 <p align="center">
-  <a href="https://github.com/Prince2347X/daybreak/actions/workflows/checks.yml"><img alt="Daybreak tests" src="https://github.com/Prince2347X/daybreak/actions/workflows/checks.yml/badge.svg?branch=main"></a>
-  <a href="https://sonarcloud.io/project/overview?id=Prince2347X_daybreak"><img alt="SonarQube quality gate" src="https://sonarcloud.io/api/project_badges/measure?project=Prince2347X_daybreak&amp;metric=alert_status"></a>
+  <a href="#quick-start"><strong>Quick Start</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="#features"><strong>Features</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="#daybreak-studio-interactive-ui"><strong>Daybreak Studio</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="#cli-reference"><strong>CLI Reference</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="runs/evidence/night-shift.jsonl"><strong>Night Shift Log</strong></a>
 </p>
 
-## Would your tests catch one extra day of free access?
+# Daybreak
 
-The trial ends after 14 days. Tests for days 1 and 15 pass on both sides of this one-character change.
+**Which bugs can your green test suite miss?**  
+Daybreak is an automated **mutation testing crew, crash-safe workflow engine, and interactive web studio** for SaaS billing logic and real-world JavaScript, TypeScript, and Python repositories.
+
+Instead of trusting passing tests at face value, Daybreak flips one boundary operator or rule at a time, checks whether your existing suite notices, asks an AI coding agent (**Gemini**, **OpenAI-compatible**, or **Tirion**) for a missing regression input when a mutant survives, mathematically verifies the proof **three times** inside a deterministic allow-listed interpreter, checks an independent **SonarQube Cloud** quality gate, and delivers a tamper-evident **Morning Handover Report**.
+
+---
+
+## Why Daybreak?
+
+Suppose a trial rule ends access after 14 days. Baseline tests for days `1` and `15` pass on both sides of a one-character off-by-one bug:
 
 ```diff
 - elapsedDays < 14
 + elapsedDays <= 14
 ```
 
-Daybreak deliberately makes a small change like this and checks whether the tests notice. In our overnight billing lab, Tirion proposed the missing test. **On day 14, access must be denied.** The test passed on the original rule and failed on the simulated change three times in a row.
+Daybreak deliberately simulates changes like this and checks whether your tests catch them. When a mutant survives, Daybreak pinpoints the exact untested boundary (`elapsedDays = 14`, expecting `false`), verifies that the original and mutant disagree three times in a row, and queues the proven test for human review. **Nothing is ever auto-merged.**
 
-[![The Daybreak report with 18 proposals, nine existing catches and one incomplete case](docs/images/report.png)](https://daybreak-nightshift.pages.dev/)
-
-## What happened overnight
-
-On December 19, TeamX ran [revision 3fb86ed](https://github.com/Prince2347X/daybreak/tree/3fb86ed) for **6 hours and 10 minutes**. Omega recorded [958 events](runs/evidence/night-shift.jsonl) with zero process restarts. The crew checked 28 sample billing rules at scheduled intervals.
-
-| Result | Cases | What to do next |
-| --- | ---: | --- |
-| New tests verified | 18 | Review the proposed inputs and expected values |
-| Existing tests caught the change | 9 | No additional test needed |
-| Check interrupted | 1 | Investigate the 10,000-event overage alert |
-
-SonarQube passed for the source revision at export. The crew exported 18 proposals for review. Nothing was merged.
-
-Open the [interactive report](https://daybreak-nightshift.pages.dev/) and press **Listen to brief** for the 34-second handover. Select **Trial access** in the queue, compare the results, then open the evidence. The bell keeps a history of the shift. Review marks clear on reload and never approve code.
-
-![Day 14 in the review queue. Expected false, original false, simulated true.](docs/images/review.png)
-
-## Try your own repository
-
-[Prepare a GitHub Actions workflow](https://daybreak-nightshift.pages.dev/setup/) for a trusted JavaScript or TypeScript project with a root `package-lock.json` and a working `npm test` command on Node 24. No Daybreak account or AI key required.
-
-1. Paste your GitHub repository URL. Optionally add a public SonarQube Cloud dashboard URL, a source directory and a daily schedule.
-2. Choose **Prepare workflow** and review the YAML. Commit it under `.github/workflows/` on the default branch. If the branch has a different name, update it in the form.
-3. In **Actions**, select **Daybreak**, run the workflow and download the resulting artifact. Unzip it and open `Daybreak.html`.
-
-[![Repository setup with source folder, run size and scheduling options](docs/images/setup.png)](https://daybreak-nightshift.pages.dev/setup/)
-
-The [repository runner](src/repository.mjs) uses your GitHub Actions minutes. It installs dependencies with lifecycle scripts disabled, runs your baseline, then switches up to 20 tracked comparisons between strict and inclusive operators. Each test invocation has a 60-second limit. It restores the file after each check. Only run it on trusted branches because it executes your test script.
-
-A passing test command after a mutation identifies a gap to investigate. A failure can also come from compilation or a flaky test. This workflow measures those outcomes. The separate billing lab below adds Omega orchestration and AI-generated proposals.
-
-## Run the billing lab
-
-Use Git, Node 24.2+ and npm on macOS or Linux. The rehearsal uses a scripted model and deterministic boundary search. No credentials or provider calls are needed.
-
-```sh
-git clone https://github.com/Prince2347X/daybreak.git
-cd daybreak
-npm ci --ignore-scripts
-npm test
-npm run demo
-npm run share
-```
-
-Open `runs/rehearsal/Daybreak.html` or send that one file to a teammate. The report labels rehearsals separately from live runs.
-
-### Who does what
-
-| Stage | Responsibility |
-| --- | --- |
-| [Billing lab](src/lab.mjs) | Evaluate baseline inputs against both versions of the rule |
-| [Omega Scout](src/crew.mjs) | Identify a boundary worth testing when a change survives |
-| [Tirion](src/services.mjs) | Propose numeric inputs and an expected result through the headless CLI |
-| [Verifier](src/crew.mjs) | Run three comparisons using an allow-listed interpreter. Generated code never executes |
-| [Omega Editor](src/crew.mjs) | Write the handover from measured evidence |
-| [Export](src/export.mjs) | Recheck the exact clean revision in SonarQube and replay each proposal before export |
-
-### Pull the plug
-
-Run `npm run crash`. A separate offline test kills a child with SIGKILL just after the proposal is cached and before Omega saves the next checkpoint. A fresh runner must reuse the proposal, skip the completed probe and Scout steps, and finish verification. See the [recovery test](test/crew.test.mjs) and [Omega recipe](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
-
-<details>
-<summary><strong>Run a live shift and audit the evidence</strong></summary>
-
-Install [Tirion](https://www.tirioncode.com/docs/quickstart/) and copy `.env.example` to `.env`. Set `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` and `SONAR_PROJECT_KEY`. Use an OpenAI-compatible Chat Completions model supported by Tirion. A private Sonar project may need a read token. The provider receives sample rules and agent outputs. Keep keys and raw model sessions private.
-
-- `npm run live` runs three cases immediately.
-- `npm run night` schedules 28 cases across 370 minutes. On macOS use `caffeinate -i npm run night` with the lid open. Allow for two agent calls per case and a Tirion proposal per survivor, plus retries.
-- Refresh `runs/night/report/index.html` to see progress. To resume after an interruption, repeat the command. An interrupted provider call can repeat before persistence. A restarted shift is excluded from the uninterrupted audit.
-- Use a fresh `SHIFT_ID` for a separate run. The review command expects the default `runs/night` folder.
-
-After the default shift finishes, keep the working tree on the same clean revision.
-
-```sh
-npm run audit -- runs/night --night
-npm run review
-npm run share -- runs/night
-```
-
-The audit checks duration, restarts, the event chain and row digests. The hashes detect accidental edits and are not signatures. Review the model notes before sharing the HTML. Run a fresh analysis on any proposed pull request.
-
-</details>
-
-<details>
-<summary><strong>Generate narration or build the public site</strong></summary>
-
-For local narration install `npm install --no-save --package-lock=false kokoro-js@1.2.1`. The first run downloads the Kokoro model. Alternatively set `OPENAI_TTS_MODEL` and optionally `OPENAI_TTS_VOICE` for a provider supporting `/audio/speech`. Run `npm run voice -- runs/night` before sharing. The public example uses a prerecorded Kokoro voice. Personalizing the greeting switches to browser speech.
-
-`npm run build` assembles the static site under `runs/pages/` using [the recorded demo](demo/), the current interface and the Git revision. Serve that folder over HTTP. The [deployment workflow](.github/workflows/deploy.yml) targets Cloudflare Pages on pushes to main. It uses the repository variable `CLOUDFLARE_ACCOUNT_ID` and the Actions secret `CLOUDFLARE_API_TOKEN` with Pages Edit permission.
-
-</details>
+[![The Daybreak report with 18 proposals, nine existing catches and one incomplete case](docs/images/report.png)](docs/images/report.png)
 
 ---
 
-Built by **TeamX** for [WeMakeDevs Night Shift](https://www.wemakedevs.org/hackathons/nightshift). Tirion was the primary coding agent for the billing crew, tests and report. Codex assisted with research, integration, repository support, interface design, evaluation, narration and deployment.
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Baseline Probe<br/>(src/lab.mjs / repo tests)"] -->|Killed by existing tests| G["Status: Caught"]
+    A -->|Mutant Survived| B["AI Proposer / Scout<br/>(Gemini / OpenAI / Tirion)"]
+    B -->|Numeric boundary vector| C["3x Deterministic Verifier<br/>(Allow-listed AST interpreter)"]
+    B -->|Rate limit / timeout fallback| F["Boundary Witness Search"]
+    F --> C
+    C -->|Verified kill| H["Status: Protected<br/>(Queued for human review)"]
+    C -->|Unproven| I["Status: Review"]
+    G & H & I --> D["Independent SonarCloud Gate<br/>+ SHA-256 Event Chain"]
+    D --> E["Daybreak Studio / Morning Report<br/>/ Standalone Daybreak.html"]
+```
+
+---
+
+## Features
+
+### 1. Daybreak Studio (`npm start`)
+Launch a local zero-framework web workbench on `http://127.0.0.1:4173/` (auto-selecting the next open port if busy) with real-time **Server-Sent Events (`SSE`)** updates across four views:
+- **Runs & Runner:** Launch **Offline Rehearsals** (all 28 rules in ~2s, zero credentials) or **Live AI Shifts**, watch step-by-step live logs, verify SHA-256 hash chains (**Audit**), open interactive reports, or download self-contained `Daybreak.html` bundles.
+- **Billing Lab Playground:** Inspect all **28 SaaS billing rules** (`trial-expiry`, `seat-limit`, `proration`, `tax-rounding`, `compute-block`, `metered-overage`, etc.), compare **Original vs. Simulated Bug**, and test custom inputs safely inside the allow-listed interpreter.
+- **Repository Scanner & Autopilot:** Inspect and scan any clean local **JavaScript/TypeScript (`npm test`)** or **Python (`pytest`)** Git repository, run a 1-click **Sample Repo Scan** in an isolated temporary directory, sync a remote `TARGET_REPO` alongside **SonarCloud** metrics, and generate AI catching unit tests for surviving boundaries.
+- **How It Works & Setup:** Environment readiness indicator and isolated `.env` editor (secrets are never leaked back to the browser).
+
+### 2. Two Execution Engines for the Billing Lab
+- **Fast Live Shift Engine (`src/fast-shift.mjs`):** Default for `npm run live`. Evaluates all 28 billing cases in bounded concurrent batches (`DAYBREAK_CONCURRENCY=1..8`), skips LLM calls on baseline catches, calls Gemini or OpenAI-compatible Chat Completions directly over HTTPS, and falls back to deterministic boundary witness search if an API call rate-limits or misses.
+- **Crash-Safe Omega Crew (`src/crew.mjs`):** Sequential `@future-agi/omega-core` workflow (`probe -> scout -> propose -> verify -> editor -> gate`) with atomic `checkpoint.json` and `candidate.json` persistence. If interrupted (`SIGKILL`, verified by `npm run crash`), resuming continues from the exact committed step without re-running `probe`, `scout`, or `writeTest`.
+
+### 3. JS/TS & Python Repository Mutation Scanner (`src/repository.mjs`)
+- Parses tracked source files cleanly using the **TypeScript compiler AST** (`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`) and **Python `ast` + `tokenize`** (`.py`), ignoring comments, strings, tests, and vendor folders.
+- Requires a **clean Git working tree** (`git status --porcelain`), runs baseline tests first, flips up to 20 `<`, `<=`, `>`, `>=` comparison operators one by one, enforces a 60-second timeout per test run, and always restores every file in a `finally` block.
+- Supports GitHub Actions CI scanning via [web/setup/](web/setup/index.html) (`/setup/`).
+
+### 4. Morning Handover Report, Review Queue & Audio Brief
+- **Interactive Ledger & Review Queue ([web/index.html](web/index.html)):** Prioritizes `error` → `review` → `protected`, renders side-by-side **Expected vs. Original vs. Simulated** comparison tables, supports local review marks (which never auto-merge), and provides 1-click JSON test copy.
+- **Tamper-Evident Audit Chain ([src/edition.mjs](src/edition.mjs) & [src/audit.mjs](src/audit.mjs)):** Every step and row digest is chained by SHA-256 hashes across `shift.json` and `events.jsonl`.
+- **Fail-Closed SonarQube Gate ([src/services.mjs](src/services.mjs) & [src/export.mjs](src/export.mjs)):** `gate()` returns `PASS` only when `git HEAD` is clean, matches the exact latest SonarQube Cloud analysis revision, and has status `OK`.
+- **Neural Voice Brief ([src/voice.mjs](src/voice.mjs)):** Generates spoken morning handovers via local `kokoro-js` or OpenAI `/audio/speech`, with browser speech fallback when personalized.
+
+![Day 14 in the review queue. Expected false, original false, simulated true.](docs/images/review.png)
+
+---
+
+## Quick Start
+
+### Prerequisites
+- **Node.js `>= 24`** (uses built-in `node --test` and `--env-file`)
+- **Git** (cross-platform support on Windows, macOS, and Linux)
+- *(Optional)* **Python 3 + `pytest`** if scanning Python repositories
+- *(Optional)* **[Tirion CLI](https://www.tirioncode.com/docs/quickstart/)** if running sequential `DAYBREAK_ENGINE=omega` live shifts
+
+### 1. Install & Verify Locally (No API Keys Needed)
+```sh
+git clone https://github.com/dayitva-codes/Daybreak-.git
+cd Daybreak-
+npm ci --ignore-scripts
+npm test
+```
+
+### 2. Run Offline Rehearsal & Open Daybreak Studio
+```sh
+npm run demo       # Runs all 28 billing rules offline -> runs/rehearsal/
+npm run share      # Bundles standalone runs/rehearsal/Daybreak.html
+npm start          # Launches Daybreak Studio at http://127.0.0.1:4173/
+```
+
+### 3. Configure `.env` for Live AI, SonarCloud & Target Repos
+```sh
+# Windows (PowerShell)
+Copy-Item .env.example .env
+
+# macOS / Linux
+cp .env.example .env
+```
+Fill in either **Gemini** (`GEMINI_API_KEY` + `TIRION_MODEL=gemini-3.1-flash-lite`) or **OpenAI-compatible** (`OPENAI_API_KEY` + `OPENAI_MODEL` + optional `OPENAI_BASE_URL`), then run:
+```sh
+npm run live
+npm run audit -- runs/live
+npm run share -- runs/live
+```
+
+*(For a full 6-hour distributed run across 28 rules, run `npm run night`, then `npm run audit -- runs/night --night` and `npm run review` on a clean Git checkout.)*
+
+---
+
+## CLI Reference
+
+| Command | Purpose |
+| --- | --- |
+| `npm start` / `npm run ui` | Start **Daybreak Studio** local server & open browser |
+| `npm test` | Run all 55 unit & Studio integration tests (`node --test`) |
+| `npm run demo` | Run all 28 billing rules in offline rehearsal mode |
+| `npm run live` | Run billing rules live using configured `.env` provider |
+| `npm run night` | Spread 28 live rules over ~370 minutes (`runs/night`) |
+| `npm run crash` | Run deterministic `SIGKILL` crash-recovery proof (`crew.test.mjs`) |
+| `npm run audit -- <run-dir>` | Verify SHA-256 event hash chain and row evidence digests |
+| `npm run review` | Re-verify Sonar gate & replay proposals before writing `review.json` |
+| `npm run share -- <run-dir>` | Export self-contained offline `Daybreak.html` report |
+| `npm run voice -- <run-dir>` | Generate spoken `voice.json` narration (Kokoro or OpenAI TTS) |
+| `npm run build` | Assemble static showcase site into `runs/pages/` |
+
+---
+
+## Environment Variables
+
+| Variable | Default / Required | Description |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Optional (or OpenAI) | Google AI Studio API key (auto-routes to Gemini OpenAI endpoint) |
+| `TIRION_MODEL` / `GEMINI_MODEL` | e.g. `gemini-3.1-flash-lite` | Model used when `GEMINI_API_KEY` is configured |
+| `OPENAI_API_KEY` | Optional (or Gemini) | API key for any OpenAI-compatible Chat Completions endpoint |
+| `OPENAI_MODEL` | Required with OpenAI key | Model identifier supported by your OpenAI-compatible endpoint |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | HTTPS (or loopback) base URL for Chat Completions / TTS |
+| `OPENAI_TTS_MODEL` / `OPENAI_TTS_VOICE` | Optional (`coral`) | Enables remote MP3 narration via `/audio/speech` in `npm run voice` |
+| `SONAR_PROJECT_KEY` | Optional | SonarQube Cloud project key for quality gate & Studio metrics |
+| `SONAR_TOKEN` | Optional | Bearer token for private SonarQube Cloud projects |
+| `SONAR_ORG` / `SONAR_BASE_URL` | `https://sonarcloud.io` | SonarCloud organization slug and base API URL |
+| `TARGET_REPO` / `TARGET_BRANCH` | Optional (`main`) | Default GitHub repository (`owner/repo`) and branch for Studio Autopilot |
+| `TARGET_REPO_PATH` / `GITHUB_TOKEN` | Optional | Local checkout override and optional token for private clones |
+| `SHIFT_ID` | Mode name | Custom folder under `runs/<SHIFT_ID>` to separate shift runs |
+| `DAYBREAK_LIMIT` | `28` | Limit number of cases (`1..28`) or repo comparisons (`1..20`) |
+| `DAYBREAK_CONCURRENCY` | `4` | Batch concurrency (`1..8`) for fast live shifts |
+| `DAYBREAK_ENGINE` | `fast` | Set to `omega` to force sequential Omega workflow + Tirion CLI |
+| `PORT` / `DAYBREAK_NO_OPEN` | `4173` / unset | Custom Studio port or disable auto-opening browser |
+
+---
+
+## Project Structure
+
+```text
+.
+├── .github/
+│   ├── ISSUE_TEMPLATE/         # Bug report & feature request templates
+│   ├── pull_request_template.md
+│   └── workflows/              # CI checks (checks.yml) & Pages deploy (deploy.yml)
+├── demo/                       # Recorded Dec 19 Night Shift snapshot & brief.mp3
+├── docs/images/                # README screenshots and header artwork
+├── runs/
+│   └── evidence/               # Archived 958-event hash-chained night-shift.jsonl
+├── src/
+│   ├── lab.mjs                 # Allow-listed AST evaluator & 28 SaaS billing cases
+│   ├── crew.mjs                # Omega workflow orchestrator & atomic checkpointing
+│   ├── fast-shift.mjs          # Concurrent live shift runner with fallback search
+│   ├── repository.mjs          # JS/TS (TypeScript AST) & Python AST mutation scanner
+│   ├── services.mjs            # Gemini/OpenAI HTTP client, Tirion wrapper, Sonar gate, redaction
+│   ├── ui.mjs                  # Daybreak Studio HTTP + SSE backend
+│   ├── bridge.mjs              # Formula pretty-printer, witness search & summaries
+│   ├── edition.mjs             # SHA-256 hash-chained shift.json & events.jsonl writer
+│   ├── audit.mjs               # Chain & digest integrity verifier
+│   ├── export.mjs              # Fail-closed review.json exporter
+│   ├── share.mjs & standalone.mjs  # Single-file HTML bundler
+│   ├── voice.mjs               # Kokoro / OpenAI TTS narration generator
+│   ├── site.mjs                # Static site builder (runs/pages/)
+│   ├── git.mjs & run-folder.mjs # Cross-platform Git resolver & safe path checks
+│   └── shift.mjs & configure.mjs  # Shift CLI entrypoint & isolated Tirion profile setup
+├── test/                       # Node built-in test suite (55 tests)
+├── web/                        # Studio UI, Morning Report, Alerts, Queue, Voice & CI Setup
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── LICENSE                     # ISC License
+```
+
+---
+
+## Overnight Evidence & Security
+
+On December 19, TeamX ran [revision `3fb86ed`](https://github.com/Prince2347X/daybreak/tree/3fb86ed) for **6 hours and 10 minutes**, recording **958 hash-chained events** across 28 billing rules (**18 new tests verified, 9 baseline catches, 1 interrupted check**) with zero process restarts.
+
+See [SECURITY.md](SECURITY.md) for how Daybreak enforces safe AST evaluation, secret redaction, clean-repo checks, and path-traversal protection, and [CONTRIBUTING.md](CONTRIBUTING.md) if you want to add billing cases or improvements.
+
+---
+
+## License & Credits
+
+Licensed under the [ISC License](LICENSE).  
+Originally built by **TeamX** for [WeMakeDevs Night Shift](https://www.wemakedevs.org/hackathons/nightshift) (upstream [`Prince2347X/daybreak`](https://github.com/Prince2347X/daybreak)), expanded and maintained in [`dayitva-codes/Daybreak-`](https://github.com/dayitva-codes/Daybreak-) with Daybreak Studio, fast hybrid Gemini/OpenAI execution, Python AST repository scanning, and full Windows compatibility.
